@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CyberNews Aggregator</title>
+  <!-- Home-screen web-app behaviour (iOS + Android) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CyberNews" />
+  <meta name="theme-color" content="#0d1117" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='52' font-size='64' text-anchor='middle' dominant-baseline='central'>🛡️</text></svg>" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230d1117'/><text x='50' y='54' font-size='58' text-anchor='middle' dominant-baseline='central'>🛡️</text></svg>" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --border:   #21262d;
+      --cyan:     #39d0d8;
+      --green:    #3fb950;
+      --yellow:   #d29922;
+      --red:      #f85149;
+      --purple:   #bc8cff;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --radius:   10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--cyan), #1a7aff);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .logo h1 span { color: var(--cyan); }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    #lastUpdated {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+    }
+
+    #fetchBtn {
+      background: var(--cyan);
+      color: #000;
+      border: none;
+      padding: 9px 20px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    #fetchBtn:hover { opacity: 0.88; }
+    #fetchBtn:active { transform: scale(0.97); }
+    #fetchBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Secondary "Add Source" button in the header */
+    #addSourceBtn {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+
+    #addSourceBtn:hover { border-color: var(--cyan); color: var(--cyan); }
+    #addSourceBtn.open  { border-color: var(--cyan); color: var(--cyan); }
+
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(0,0,0,0.3);
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    #fetchBtn.loading .spinner { display: block; }
+    #fetchBtn.loading .btn-icon { display: none; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Add-source panel ── */
+    #sourcePanel {
+      display: none;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+    }
+
+    #sourcePanel.open { display: block; }
+
+    .sp-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .sp-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .sp-field label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .sp-field input,
+    .sp-field select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 0.85rem;
+      font-family: inherit;
+    }
+
+    .sp-field select { cursor: pointer; }
+    .sp-field input:focus,
+    .sp-field select:focus { outline: none; border-color: var(--cyan); }
+
+    #addBtn {
+      background: var(--green);
+      color: #000;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 7px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    #addBtn:hover  { opacity: 0.9; }
+    #addBtn:active { transform: scale(0.97); }
+
+    .sp-hint { font-size: 0.78rem; color: var(--muted); margin-top: 10px; min-height: 1em; }
+    .sp-hint.error { color: var(--red); }
+    .sp-hint.success { color: var(--green); }
+
+    .sp-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+    .sp-list-title {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .sp-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 12px;
+    }
+
+    .sp-item-info { display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+    .sp-item-name { font-weight: 600; color: var(--text); font-size: 0.85rem; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+    .sp-item-url {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .sp-tag {
+      font-size: 0.62rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1px 7px;
+      white-space: nowrap;
+    }
+
+    .sp-remove {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--red);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s;
+    }
+
+    .sp-remove:hover { border-color: var(--red); }
+
+    /* ── Filters + search bar ── */
+    .filters {
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    #filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-box { margin-left: auto; flex-shrink: 0; }
+
+    .search-box input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 14px;
+      color: var(--text);
+      font-size: 0.82rem;
+      font-family: inherit;
+      width: 240px;
+      max-width: 100%;
+    }
+
+    .search-box input:focus { outline: none; border-color: var(--cyan); }
+
+    .filter-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .filter-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    .filter-btn.active {
+      background: var(--cyan);
+      border-color: var(--cyan);
+      color: #000;
+      font-weight: 700;
+    }
+
+    .chip-dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+
+    /* ── Main ── */
+    main { padding: 24px; }
+
+    /* ── Status banner ── */
+    #statusBar {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    #statusBar.error { border-color: var(--red); color: var(--red); }
+
+    #searchInfo {
+      display: none;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    /* ── Empty state ── */
+    #emptyState {
+      text-align: center;
+      padding: 64px 24px;
+    }
+
+    #emptyState .empty-icon { font-size: 3rem; margin-bottom: 16px; }
+    #emptyState h2 { font-size: 1.1rem; color: var(--text); margin-bottom: 8px; }
+    #emptyState p { color: var(--muted); font-size: 0.9rem; }
+
+    /* ── Cards grid ── */
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+
+    .card:hover {
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .source-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 12px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 60%;
+    }
+
+    .card-date {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+      white-space: nowrap;
+    }
+
+    .card-title a {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      display: block;
+    }
+
+    .card-title a:hover { color: var(--cyan); }
+
+    .card-synopsis {
+      color: var(--muted);
+      font-size: 0.83rem;
+      line-height: 1.55;
+      flex: 1;
+    }
+
+    .card mark {
+      background: rgba(57, 208, 216, 0.28);
+      color: #d6fbff;
+      border-radius: 3px;
+      padding: 0 1px;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .summarize-link {
+      font-size: 0.78rem;
+      color: var(--purple);
+      text-decoration: none;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0.85;
+      transition: opacity 0.1s;
+      cursor: pointer;
+    }
+
+    .summarize-link:hover { opacity: 1; }
+
+    .read-link {
+      font-size: 0.78rem;
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      opacity: 0.8;
+      transition: opacity 0.1s;
+    }
+
+    .read-link:hover { opacity: 1; }
+
+    /* ── Mobile / iOS ── */
+    html { -webkit-text-size-adjust: 100%; }
+    body { -webkit-tap-highlight-color: transparent; }
+
+    /* Respect the notch / home indicator (esp. in Add-to-Home-Screen mode) */
+    header { padding-top: max(18px, env(safe-area-inset-top)); }
+
+    /* 16px form inputs stop iOS Safari from zooming in when a field is tapped */
+    @media (max-width: 820px) {
+      .sp-field input, .sp-field select, .search-box input { font-size: 16px; }
+    }
+
+    @media (max-width: 600px) {
+      header { flex-direction: column; align-items: stretch; gap: 12px; }
+      .header-right { width: 100%; flex-wrap: wrap; gap: 10px; }
+      #lastUpdated { width: 100%; }
+      #addSourceBtn, #fetchBtn { flex: 1; justify-content: center; }
+
+      .filters { padding: 12px 16px; }
+      .filter-btn { padding: 7px 14px; }
+      .search-box { margin-left: 0; width: 100%; }
+      .search-box input { width: 100%; }
+
+      #sourcePanel { padding: 16px; }
+      .sp-row .sp-field { flex: 1 1 100% !important; min-width: 0 !important; }
+      #addBtn { width: 100%; }
+
+      main { padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+      #grid { grid-template-columns: 1fr; }
+      .card { padding: 16px; }
+      .card-title a { font-size: 1rem; }
+      .summarize-link, .read-link { padding: 4px 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🛡️</div>
+    <h1>Cyber<span>News</span></h1>
+  </div>
+  <div class="header-right">
+    <span id="lastUpdated">Not yet fetched</span>
+    <button id="addSourceBtn" onclick="toggleSourcePanel()">
+      <span>＋</span> Add Source
+    </button>
+    <button id="fetchBtn" onclick="fetchAll()">
+      <span class="btn-icon">⚡</span>
+      <span class="spinner"></span>
+      <span class="fetch-label">Fetch News</span>
+    </button>
+  </div>
+</header>
+
+<!-- ── Add-source panel (toggled by the Add Source button) ── -->
+<div id="sourcePanel">
+  <div class="sp-row">
+    <div class="sp-field">
+      <label for="srcName">Source name</label>
+      <input id="srcName" type="text" placeholder="e.g. DeafNews"
+             onkeydown="if(event.key==='Enter') addSource()" />
+    </div>
+    <div class="sp-field" style="flex:0 0 170px; min-width:150px;">
+      <label for="srcType">Type</label>
+      <select id="srcType" onchange="onTypeChange()">
+        <option value="rss">RSS / Atom feed</option>
+        <option value="sitemap">News sitemap</option>
+      </select>
+    </div>
+    <div class="sp-field">
+      <label for="srcUrl" id="srcUrlLabel">RSS feed URL</label>
+      <input id="srcUrl" type="text" placeholder="https://example.com/feed.xml"
+             onkeydown="if(event.key==='Enter') addSource()" />
+    </div>
+    <div class="sp-field" id="langField" style="display:none; flex:0 0 200px;">
+      <label for="srcLang">Language (optional)</label>
+      <input id="srcLang" type="text" placeholder="e.g. en or it — blank = all"
+             onkeydown="if(event.key==='Enter') addSource()" />
+    </div>
+    <button id="addBtn" onclick="addSource()">Add source</button>
+  </div>
+  <div id="spHint" class="sp-hint">Paste an RSS/Atom feed URL, or switch the type to add a news sitemap. Your sources are saved in this browser and persist between visits.</div>
+  <div id="spList" class="sp-list"></div>
+</div>
+
+<div class="filters">
+  <div id="filters"></div>
+  <div class="search-box">
+    <input id="searchInput" type="search" placeholder="Search loaded articles…"
+           autocomplete="off" oninput="onSearch()" onsearch="onSearch()" />
+  </div>
+</div>
+
+<main>
+  <div id="statusBar"></div>
+  <div id="searchInfo"></div>
+
+  <div id="emptyState">
+    <div class="empty-icon">📡</div>
+    <h2>No stories loaded yet</h2>
+    <p>Click <strong>Fetch News</strong> to pull the latest cybersecurity headlines.</p>
+  </div>
+
+  <div id="grid" style="display:none;"></div>
+</main>
+
+<script>
+  /* Built-in sources — always available, cannot be removed. */
+  const BUILTIN_SOURCES = [
+    { key: 'thn',   name: 'The Hacker News',   badge: 'THN',          color: '#39d0d8', url: 'https://feeds.feedburner.com/TheHackersNews' },
+    { key: 'krebs', name: 'Krebs on Security',  badge: 'Krebs',        color: '#3fb950', url: 'https://krebsonsecurity.com/feed/' },
+    { key: 'bc',    name: 'Bleeping Computer',  badge: 'BleepingComp', color: '#d29922', url: 'https://www.bleepingcomputer.com/feed/' },
+    { key: 'dr',    name: 'Dark Reading',       badge: 'Dark Reading', color: '#f85149', url: 'https://www.darkreading.com/rss.xml' },
+    { key: 'sw',    name: 'SecurityWeek',       badge: 'SecurityWeek', color: '#bc8cff', url: 'https://feeds.feedburner.com/securityweek' }
+  ];
+
+  /* Colours auto-assigned to custom sources, cycled in order added. */
+  const PALETTE = ['#1a7aff', '#ff7b72', '#7ee787', '#ffa657', '#d2a8ff', '#79c0ff', '#f778ba', '#56d364', '#e3b341', '#a5d6ff'];
+
+  const STORAGE_KEY = 'cybernews.customSources';
+
+  /* Public CORS relays. A browser can't read most sites' raw XML directly
+     (the site doesn't send cross-origin permission headers), so sitemap
+     fetches are routed through one of these. They only pass the bytes
+     through — the data still comes straight from the source site.
+     Tried in order; the first that succeeds wins. */
+  const CORS_PROXIES = [
+    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+    u => `https://api.cors.lol/?url=${encodeURIComponent(u)}`,
+    u => u   // last resort: direct (works only if the site itself allows CORS)
+  ];
+
+  const NEWS_NS = 'http://www.google.com/schemas/sitemap-news/0.9';
+
+  let customSources = loadCustomSources();
+  let allArticles = [];
+  let currentFilter = 'all';
+  let currentSearch = '';
+
+  /* ── Custom-source storage ── */
+  function loadCustomSources() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      console.warn('Could not read saved sources:', e);
+      return [];
+    }
+  }
+
+  function saveCustomSources() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(customSources));
+    } catch (e) {
+      console.warn('Could not save sources:', e);
+    }
+  }
+
+  function getAllSources() {
+    return [...BUILTIN_SOURCES, ...customSources];
+  }
+
+  /* ── Helpers ── */
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function escapeRegex(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /* Escape text for HTML, then wrap any search-term hits in <mark>. */
+  function highlight(text, terms) {
+    const safe = escapeHtml(text);
+    if (!terms || !terms.length) return safe;
+    const pattern = terms.map(escapeRegex).filter(Boolean).join('|');
+    if (!pattern) return safe;
+    return safe.replace(new RegExp('(' + pattern + ')', 'gi'), '<mark>$1</mark>');
+  }
+
+  /* Build a claude:// deep link that opens Claude Desktop with a summarize prompt
+     pre-filled. Claude reads the article from the link itself — no API key needed. */
+  function claudeSummarizeUrl(a) {
+    const prompt =
+      `Read the linked article and summarize it: 3–5 concise bullet points of the ` +
+      `key facts, then a final line "Why it matters:" with the significance in one ` +
+      `sentence.\n\nArticle: "${a.title}"\n${a.link}`;
+    return 'claude://claude.ai/new?q=' + encodeURIComponent(prompt);
+  }
+
+  function hexToRgba(hex, alpha) {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.substring(0, 2), 16);
+    const g = parseInt(h.substring(2, 4), 16);
+    const b = parseInt(h.substring(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html || '';
+    return tmp.textContent || tmp.innerText || '';
+  }
+
+  function firstSentence(text) {
+    if (!text) return '';
+    const clean = text.replace(/\s+/g, ' ').trim();
+    const match = clean.match(/^.{20,}?[.!?](?=\s|$)/);
+    return match ? match[0] : clean.slice(0, 200) + (clean.length > 200 ? '…' : '');
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  /* Turn a URL slug or short word into readable text, e.g. "amazon-q" -> "Amazon Q". */
+  function prettify(str) {
+    const s = decodeURIComponent(str || '').replace(/[-_]+/g, ' ').trim();
+    if (!s) return '';
+    if (s.length <= 3) return s.toUpperCase();
+    return s.replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  /* Best-effort topic from an article URL path, used as a synopsis line for
+     sitemap entries (which carry no description). */
+  function deriveCategory(url) {
+    try {
+      const parts = new URL(url).pathname.split('/').filter(Boolean);
+      const noise = new Set(['it', 'en', 'notizie', 'news', 'article', 'articoli', 'articles']);
+      const meaningful = parts.filter(p => !noise.has(p.toLowerCase()));
+      if (meaningful.length >= 2) return prettify(meaningful[meaningful.length - 2]);
+      return '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /* ── Add / remove sources ── */
+  function toggleSourcePanel() {
+    const panel = document.getElementById('sourcePanel');
+    const btn = document.getElementById('addSourceBtn');
+    const open = panel.classList.toggle('open');
+    btn.classList.toggle('open', open);
+    if (open) {
+      renderSourceList();
+      document.getElementById('srcName').focus();
+    }
+  }
+
+  /* Show the language field (and adjust labels) only for sitemap sources. */
+  function onTypeChange() {
+    const isSitemap = document.getElementById('srcType').value === 'sitemap';
+    document.getElementById('langField').style.display = isSitemap ? 'flex' : 'none';
+    document.getElementById('srcUrlLabel').textContent = isSitemap ? 'Sitemap URL' : 'RSS feed URL';
+    document.getElementById('srcUrl').placeholder = isSitemap
+      ? 'https://example.com/news-sitemap.xml'
+      : 'https://example.com/feed.xml';
+  }
+
+  function showHint(msg, type) {
+    const hint = document.getElementById('spHint');
+    hint.textContent = msg;
+    hint.className = 'sp-hint' + (type ? ' ' + type : '');
+  }
+
+  function slugify(name) {
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
+    return 'custom-' + (base || 'source');
+  }
+
+  function uniqueKey(base) {
+    const existing = new Set(getAllSources().map(s => s.key));
+    let key = base, i = 2;
+    while (existing.has(key)) key = `${base}-${i++}`;
+    return key;
+  }
+
+  function addSource() {
+    const nameInput = document.getElementById('srcName');
+    const urlInput = document.getElementById('srcUrl');
+    const type = document.getElementById('srcType').value;
+    const lang = document.getElementById('srcLang').value.trim();
+    const name = nameInput.value.trim();
+    let url = urlInput.value.trim();
+
+    if (!name || !url) {
+      showHint('Please enter both a name and a URL.', 'error');
+      return;
+    }
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    try { new URL(url); } catch (e) {
+      showHint('That doesn’t look like a valid URL.', 'error');
+      return;
+    }
+    if (getAllSources().some(s => s.url.toLowerCase() === url.toLowerCase())) {
+      showHint('That URL is already in your list.', 'error');
+      return;
+    }
+
+    const color = PALETTE[customSources.length % PALETTE.length];
+    customSources.push({
+      key: uniqueKey(slugify(name)),
+      name: name,
+      badge: name,
+      color: color,
+      url: url,
+      type: type,
+      lang: lang,
+      custom: true
+    });
+    saveCustomSources();
+
+    nameInput.value = '';
+    urlInput.value = '';
+    document.getElementById('srcLang').value = '';
+    document.getElementById('srcType').value = 'rss';
+    onTypeChange();
+    renderFilters();
+    renderSourceList();
+    showHint(`Added “${name}”. Click Fetch News to pull it in.`, 'success');
+    nameInput.focus();
+  }
+
+  function removeSource(key) {
+    customSources = customSources.filter(s => s.key !== key);
+    saveCustomSources();
+    allArticles = allArticles.filter(a => a.sourceKey !== key);
+    if (currentFilter === key) currentFilter = 'all';
+    renderFilters();
+    renderSourceList();
+    applyView();
+  }
+
+  function renderSourceList() {
+    const list = document.getElementById('spList');
+    if (!customSources.length) {
+      list.innerHTML = `<div class="sp-list-title">Your added sources</div>` +
+        `<div class="sp-hint">None yet. The 5 built-in sources are always available.</div>`;
+      return;
+    }
+    list.innerHTML = `<div class="sp-list-title">Your added sources</div>` +
+      customSources.map(s => `
+        <div class="sp-item">
+          <div class="sp-item-info">
+            <span class="sp-item-name">
+              <span class="chip-dot" style="background:${s.color}"></span>${escapeHtml(s.name)}
+              ${s.type === 'sitemap' ? `<span class="sp-tag">Sitemap${s.lang ? ' · ' + escapeHtml(s.lang) : ''}</span>` : ''}
+            </span>
+            <span class="sp-item-url">${escapeHtml(s.url)}</span>
+          </div>
+          <button class="sp-remove" onclick="removeSource('${s.key}')">Remove</button>
+        </div>`).join('');
+  }
+
+  /* ── Filters ── */
+  function renderFilters() {
+    const bar = document.getElementById('filters');
+    let html = `<button class="filter-btn ${currentFilter === 'all' ? 'active' : ''}" ` +
+               `data-source="all" onclick="setFilter('all', this)">All</button>`;
+    html += getAllSources().map(s => `
+      <button class="filter-btn ${currentFilter === s.key ? 'active' : ''}" ` +
+              `data-source="${s.key}" onclick="setFilter('${s.key}', this)">` +
+        `<span class="chip-dot" style="background:${s.color}"></span>${escapeHtml(s.name)}` +
+      `</button>`).join('');
+    bar.innerHTML = html;
+  }
+
+  function setFilter(source, el) {
+    currentFilter = source;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    applyView();
+  }
+
+  /* ── Keyword search ── */
+  /* Scores an article against the search terms. Title hits weigh most. */
+  function searchScore(article, terms) {
+    const title = (article.title || '').toLowerCase();
+    const syn = (article.synopsis || '').toLowerCase();
+    const src = (article.sourceName || article.badge || '').toLowerCase();
+    let score = 0;
+    for (const t of terms) {
+      if (title.includes(t)) score += 3;
+      if (syn.includes(t)) score += 1;
+      if (src.includes(t)) score += 1;
+    }
+    return score;
+  }
+
+  function setSearchInfo(msg) {
+    const el = document.getElementById('searchInfo');
+    if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function onSearch() {
+    currentSearch = document.getElementById('searchInput').value;
+    applyView();
+  }
+
+  /* Builds the current view: filter by source, then float keyword matches to the
+     top (by relevance, then newest). If nothing matches, order is left unchanged. */
+  function applyView() {
+    const base = currentFilter === 'all'
+      ? allArticles
+      : allArticles.filter(a => a.sourceKey === currentFilter);
+
+    const q = currentSearch.trim();
+    if (!q) { setSearchInfo(''); renderCards(base); return; }
+
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const scored = base.map((a, i) => ({ a, i, score: searchScore(a, terms) }));
+    const matches = scored.filter(s => s.score > 0).length;
+
+    if (matches === 0) {
+      setSearchInfo(`No matches for “${q}” — order unchanged.`);
+      renderCards(base);
+      return;
+    }
+
+    scored.sort((x, y) => (y.score - x.score) || (x.i - y.i));
+    setSearchInfo(`${matches} match${matches === 1 ? '' : 'es'} for “${q}” floated to the top.`);
+    renderCards(scored.map(s => s.a));
+  }
+
+  /* ── Fetch + render ── */
+
+  /* RSS / Atom feeds — converted to JSON by rss2json (handles CORS + parsing). */
+  async function fetchSource(source) {
+    const apiUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(source.url)}&count=10`;
+    const res = await fetch(apiUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.status !== 'ok') throw new Error(data.message || 'Feed error');
+    return (data.items || []).map(item => ({
+      sourceKey: source.key,
+      sourceName: source.name,
+      badge: source.badge,
+      badgeStyle: `background:${hexToRgba(source.color, 0.15)};color:${source.color};`,
+      title: stripHtml(item.title) || '(no title)',
+      link: item.link || item.guid || '#',
+      date: formatDate(item.pubDate),
+      synopsis: firstSentence(stripHtml(item.description || item.content || ''))
+    }));
+  }
+
+  /* Fetch raw XML through a CORS relay and parse it. Tries each proxy in turn. */
+  async function fetchSitemapDoc(url) {
+    let lastErr;
+    for (const make of CORS_PROXIES) {
+      try {
+        const res = await fetch(make(url));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const doc = new DOMParser().parseFromString(text, 'application/xml');
+        if (doc.querySelector('parsererror')) throw new Error('Invalid XML');
+        if (!doc.getElementsByTagName('loc').length) throw new Error('No <loc> entries — not a sitemap');
+        return doc;
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('Could not load sitemap');
+  }
+
+  /* News-sitemap source — builds cards from <loc>, <news:title>, <news:publication_date>. */
+  async function fetchSitemapSource(source) {
+    const doc = await fetchSitemapDoc(source.url);
+    const nodes = Array.from(doc.getElementsByTagName('url'));
+
+    let items = nodes.map(node => {
+      const loc = (node.getElementsByTagName('loc')[0]?.textContent || '').trim();
+      const title = (node.getElementsByTagNameNS(NEWS_NS, 'title')[0]?.textContent || '').trim();
+      const newsDate = (node.getElementsByTagNameNS(NEWS_NS, 'publication_date')[0]?.textContent || '').trim();
+      const lastmod = (node.getElementsByTagName('lastmod')[0]?.textContent || '').trim();
+      const lang = (node.getElementsByTagNameNS(NEWS_NS, 'language')[0]?.textContent || '').trim();
+      const slug = loc.split('/').filter(Boolean).pop() || '';
+      return { loc, title: title || prettify(slug), rawDate: newsDate || lastmod, lang };
+    }).filter(it => it.loc && it.title);
+
+    if (source.lang) {
+      const want = source.lang.toLowerCase();
+      items = items.filter(it => !it.lang || it.lang.toLowerCase() === want);
+    }
+
+    // Newest first, then keep the most recent 20.
+    items.sort((a, b) => {
+      const da = new Date(a.rawDate), db = new Date(b.rawDate);
+      return (isNaN(db) ? 0 : db) - (isNaN(da) ? 0 : da);
+    });
+    items = items.slice(0, 20);
+
+    return items.map(it => {
+      const cat = deriveCategory(it.loc);
+      return {
+        sourceKey: source.key,
+        sourceName: source.name,
+        badge: source.badge,
+        badgeStyle: `background:${hexToRgba(source.color, 0.15)};color:${source.color};`,
+        title: it.title,
+        link: it.loc || '#',
+        date: formatDate(it.rawDate),
+        synopsis: cat ? `Topic: ${cat}` : 'Open the article to read the full story.'
+      };
+    });
+  }
+
+  /* Route a source to the right fetcher based on its type. */
+  function fetchOneSource(source) {
+    return source.type === 'sitemap' ? fetchSitemapSource(source) : fetchSource(source);
+  }
+
+  function renderCards(articles) {
+    const grid = document.getElementById('grid');
+    const empty = document.getElementById('emptyState');
+
+    if (!articles.length) {
+      grid.style.display = 'none';
+      empty.style.display = 'block';
+      empty.innerHTML = `
+        <div class="empty-icon">🔍</div>
+        <h2>No stories found</h2>
+        <p>Try a different filter or fetch again.</p>
+      `;
+      return;
+    }
+
+    const terms = currentSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    empty.style.display = 'none';
+    grid.style.display = 'grid';
+    grid.innerHTML = articles.map(a => `
+      <div class="card" data-source="${a.sourceKey}">
+        <div class="card-meta">
+          <span class="source-badge" style="${a.badgeStyle}">${escapeHtml(a.badge)}</span>
+          <span class="card-date">${a.date}</span>
+        </div>
+        <div class="card-title">
+          <a href="${a.link}" target="_blank" rel="noopener noreferrer">${highlight(a.title, terms)}</a>
+        </div>
+        <div class="card-synopsis">${highlight(a.synopsis || 'No synopsis available.', terms)}</div>
+        <div class="card-footer">
+          <a class="summarize-link" href="${claudeSummarizeUrl(a)}">✨ Summarize</a>
+          <a class="read-link" href="${a.link}" target="_blank" rel="noopener noreferrer">Read full story →</a>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function setStatus(msg, isError = false) {
+    const bar = document.getElementById('statusBar');
+    if (!msg) { bar.style.display = 'none'; return; }
+    bar.textContent = msg;
+    bar.className = isError ? 'error' : '';
+    bar.style.display = 'block';
+  }
+
+  async function fetchAll() {
+    const btn = document.getElementById('fetchBtn');
+    const label = btn.querySelector('.fetch-label');
+    btn.disabled = true;
+    btn.classList.add('loading');
+    label.textContent = ' Fetching…';
+    setStatus('');
+
+    allArticles = [];
+    const errors = [];
+    const sources = getAllSources();
+
+    const results = await Promise.allSettled(sources.map(s => fetchOneSource(s)));
+
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') {
+        allArticles.push(...r.value);
+      } else {
+        errors.push(sources[i].name);
+        console.warn(`Failed to load ${sources[i].name}:`, r.reason);
+      }
+    });
+
+    // Sort newest first
+    allArticles.sort((a, b) => {
+      const da = new Date(a.date), db = new Date(b.date);
+      return (isNaN(db) ? 0 : db) - (isNaN(da) ? 0 : da);
+    });
+
+    const now = new Date();
+    document.getElementById('lastUpdated').textContent =
+      `Updated ${now.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' })}`;
+
+    if (errors.length) {
+      setStatus(`⚠️ Could not load: ${errors.join(', ')}. Other sources loaded successfully.`, true);
+    }
+
+    applyView();
+
+    btn.disabled = false;
+    btn.classList.remove('loading');
+    label.textContent = ' Fetch News';
+  }
+
+  /* ── Init ── */
+  onTypeChange();
+  renderFilters();
+</script>
+
+</body>
+</html>
